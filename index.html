@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BaarenOS</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Симулятор экрана телефона */
+        #phone-screen {
+            width: 360px;
+            height: 740px;
+            background: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000') no-repeat center/cover;
+            position: relative;
+            border: 12px solid #333;
+            border-radius: 36px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            transition: background 0.1s;
+        }
+
+        /* Верхняя панель статуса */
+        .status-bar {
+            height: 25px;
+            background: rgba(0,0,0,0.3);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            font-size: 12px;
+            z-index: 100;
+            position: relative;
+        }
+
+        /* Сетка приложений на рабочем столе */
+        .desktop {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            padding: 20px;
+            height: calc(100% - 25px);
+            align-content: flex-start;
+        }
+
+        .app-icon {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            color: white;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            font-size: 12px;
+            text-align: center;
+        }
+
+        .app-icon img {
+            width: 60px;
+            height: 60px;
+            border-radius: 12px;
+            margin-bottom: 5px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* Окна приложений */
+        .window {
+            position: absolute;
+            top: 25px;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 25px);
+            background: #fff;
+            display: none;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        .window-header {
+            background: #333;
+            color: white;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .close-btn {
+            background: #ff4d4d;
+            border: none;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .window-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        /* Стили для YouTube */
+        .yt-header { background: #ff0000; color: white; padding: 10px; font-weight: bold; }
+        .upload-section { background: #f0f0f0; padding: 10px; margin-bottom: 10px; border-radius: 8px; }
+        .media-item { background: #eee; margin-bottom: 10px; padding: 8px; border-radius: 8px; }
+        .media-item video, .media-item img { width: 100%; border-radius: 6px; }
+
+        /* Стили для Gemini */
+        .chat-box { height: 70%; overflow-y: auto; border: 1px solid #ccc; padding: 5px; margin-bottom: 10px; display: flex; flex-direction: column; }
+        .msg { margin: 5px; padding: 8px; border-radius: 8px; max-width: 80%; word-break: break-word; }
+        .msg.user { background: #007bff; color: white; align-self: flex-end; }
+        .msg.ai { background: #e9ecef; color: black; align-self: flex-start; }
+        .select-btn { display: block; width: 100%; padding: 8px; margin: 5px 0; background: #f0f0f0; border: 1px solid #ccc; border-radius: 5px; text-align: left; cursor: pointer; }
+
+        /* Стили для Галереи */
+        .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .gallery-item { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; }
+
+        /* Стили для Google */
+        .google-search { text-align: center; margin-bottom: 15px; }
+        .google-logo { font-size: 24px; font-weight: bold; color: #4285F4; margin-bottom: 10px; }
+        .google-logo span:nth-child(2) { color: #EA4335; }
+        .google-logo span:nth-child(3) { color: #FBBC05; }
+        .google-logo span:nth-child(4) { color: #4285F4; }
+        .google-logo span:nth-child(5) { color: #34A853; }
+        .google-logo span:nth-child(6) { color: #EA4335; }
+
+        /* Вирусные окна рекламы */
+        .popup-error {
+            position: absolute;
+            width: 180px;
+            background: white;
+            border: 2px solid red;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            z-index: 1000;
+            padding: 5px;
+            font-size: 11px;
+            font-weight: bold;
+            color: red;
+            text-align: center;
+        }
+        .popup-error button {
+            margin-top: 5px;
+            background: red;
+            color: white;
+            border: none;
+            padding: 2px 6px;
+            cursor: pointer;
+        }
+
+        /* Эффект лагов */
+        .glitch {
+            animation: shake 0.1s infinite;
+        }
+        @keyframes shake {
+            0% { transform: translate(2px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(0px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(2px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(2px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        /* Финальный экран победы */
+        #win-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: black; color: #00ff00;
+            display: none; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 2000; text-align: center; padding: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="phone-screen">
+        <div class="status-bar">
+            <span>BaarenOS v1.0</span>
+            <span id="clock">12:00</span>
+        </div>
+
+        <div class="desktop">
+            <div class="app-icon" onclick="openApp('youtube')">
+                <img src="https://cdn-icons-png.flaticon.com/512/1384/1384060.png" alt="YouTube">
+                <span>YouTube</span>
+            </div>
+            <div class="app-icon" onclick="openApp('gemini')">
+                <img src="https://uxwing.com/wp-content/themes/uxwing/download/brands-and-social-media/google-gemini-icon.png" alt="Gemini">
+                <span>Gemini AI</span>
+            </div>
+            <div class="app-icon" onclick="openApp('gallery')">
+                <img src="https://cdn-icons-png.flaticon.com/512/2983/2983067.png" alt="Галерея">
+                <span>Галерея</span>
+            </div>
+            <div class="app-icon" onclick="openApp('google')">
+                <img src="https://cdn-icons-png.flaticon.com/512/300/300221.png" alt="Google">
+                <span>Google</span>
+            </div>
+            <div class="app-icon" onclick="runBaarenBeta()">
+                <img src="https://cdn-icons-png.flaticon.com/512/564/564619.png" alt="BaarenBeta">
+                <span style="color: #ff4d4d; font-weight: bold;">Baarenbeta.exe</span>
+            </div>
+        </div>
+
+        <div id="youtube" class="window">
+            <div class="window-header" style="background: #ff0000;">
+                <span>YouTube</span>
+                <button class="close-btn" onclick="closeApp('youtube')">X</button>
+            </div>
+            <div class="window-content">
+                <div class="upload-section">
+                    <h4>Загрузить видео/фото:</h4>
+                    <input type="file" id="yt-input" accept="video/*, image/*" onchange="uploadToMedia(this, 'youtube')">
+                </div>
+                <div id="yt-feed"></div>
+            </div>
+        </div>
+
+        <div id="gemini" class="window">
+            <div class="window-header" style="background: #1a73e8;">
+                <span>Gemini AI</span>
+                <button class="close-btn" onclick="closeApp('gemini')">X</button>
+            </div>
+            <div class="window-content">
+                <div class="chat-box" id="gemini-chat">
+                    <div class="msg ai">Привет! Я Gemini. Выбери вопрос ниже, и я отвечу тебе!</div>
+                </div>
+                <div id="gemini-questions">
+                    <button class="select-btn" onclick="askGemini('Привет, как дела?', 'Привет! Я виртуальный ИИ в системе BaarenOS. У меня всё отлично, готов помочь тебе исследовать эту систему!')">Привет, как дела?</button>
+                    <button class="select-btn" onclick="askGemini('Какая главная тайна этого телефона?', 'Я заметил странный файл Baarenbeta.exe на рабочем столе. Мой алгоритм советует не запускать его без активного антивируса...')">Какая главная тайна этого телефона?</button>
+                    <button class="select-btn" onclick="askGemini('Кто такой Баарен?', 'Баарен — это создатель этой операционной системы. Похоже, он забросил разработку из-за какого-то инцидента с кодом.')">Кто такой Баарен?</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="gallery" class="window">
+            <div class="window-header" style="background: #2e7d32;">
+                <span>Галерея</span>
+                <button class="close-btn" onclick="closeApp('gallery')">X</button>
+            </div>
+            <div class="window-content">
+                <div class="upload-section">
+                    <h4>Добавить фото в галерею:</h4>
+                    <input type="file" id="gal-input" accept="image/*" onchange="uploadToMedia(this, 'gallery')">
+                </div>
+                <div class="gallery-grid" id="gallery-layout"></div>
+            </div>
+        </div>
+
+        <div id="google" class="window">
+            <div class="window-header" style="background: #f5f5f5; color: #333;">
+                <span>Google Search</span>
+                <button class="close-btn" onclick="closeApp('google')">X</button>
+            </div>
+            <div class="window-content">
+                <div class="google-search">
+                    <div class="google-logo"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></div>
+                    <p style="font-size: 13px; color: #666; margin-bottom: 10px;">Выберите поисковый запрос:</p>
+                </div>
+                <div>
+                    <button class="select-btn" onclick="searchGoogle('что такое chicken gun')">что такое chicken gun</button>
+                    <button class="select-btn" onclick="searchGoogle('почему baarenbeta.exe работает как вирус')">почему baarenbeta.exe работает как вирус</button>
+                    <button class="select-btn" onclick="searchGoogle('анти вирус')">анти вирус</button>
+                </div>
+                <hr style="margin: 15px 0; border: 0; border-top: 1px solid #ccc;">
+                <div id="google-results" style="font-size: 14px; line-height: 1.4;"></div>
+            </div>
+        </div>
+
+        <div id="antivirus-app" class="app-icon" style="display:none; position: absolute; bottom: 30px; left: 30px; z-index: 5;" onclick="activateAntivirus()">
+            <img src="https://cdn-icons-png.flaticon.com/512/747/747305.png" alt="Антивирус">
+            <span style="color: #00ff00; font-weight: bold;">Антивирус [OFF]</span>
+        </div>
+
+        <div id="win-screen">
+            <h1 id="win-text">Прости меня Я ПЛОХОЙ РАЗРАБ</h1>
+            <h2 style="margin-top: 20px;">ТЫ ПОБЕДИЛ!</h2>
+            <p style="color: #666; margin-top: 10px; font-size: 12px;">Вылет системы через 3 секунды...</p>
+        </div>
+
+    </div>
+
+    <script>
+        // Инициализация данных при старте
+        let isAntivirusFound = localStorage.getItem('isAntivirusFound') === 'true';
+        let isAntivirusActive = localStorage.getItem('isAntivirusActive') === 'true';
+        let popupCount = 0;
+        const totalPopupsNeeded = 50;
+
+        // Время
+        setInterval(() => {
+            let d = new Date();
+            document.getElementById('clock').innerText = d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+        }, 1000);
+
+        // Загрузка сохраненного состояния антивируса
+        if (isAntivirusFound) {
+            document.getElementById('antivirus-app').style.display = 'flex';
+            if (isAntivirusActive) {
+                document.querySelector('#antivirus-app span').innerText = "Антивирус [ON]";
+                document.querySelector('#antivirus-app span').style.color = "#00ff00";
+            } else {
+                document.querySelector('#antivirus-app span').innerText = "Антивирус [OFF]";
+                document.querySelector('#antivirus-app span').style.color = "#ffcc00";
+            }
+        }
+
+        // Рендеринг сохраненных медиафайлов
+        loadMedia();
+
+        function openApp(id) {
+            document.getElementById(id).style.display = 'flex';
+        }
+
+        function closeApp(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        // --- ЛОГИКА ИИ GEMINI ---
+        function askGemini(question, answer) {
+            let chat = document.getElementById('gemini-chat');
+            chat.innerHTML += `<div class="msg user">${question}</div>`;
+            setTimeout(() => {
+                chat.innerHTML += `<div class="msg ai">${answer}</div>`;
+                chat.scrollTop = chat.scrollHeight;
+            }, 600);
+        }
+
+        // --- ЛОГИКА GOOGLE & МИНИ-ИГРА АНТИВИРУС ---
+        function searchGoogle(query) {
+            let results = document.getElementById('google-results');
+            if (query === 'что такое chicken gun') {
+                results.innerHTML = `<strong>Результат поиска:</strong><br>Chicken Gun — это шутер от первого лица в жанре экшн, в котором игроки управляют вооруженными до зубов петухами и устраивают масштабные перестрелки на различных картах.`;
+            } 
+            else if (query === 'почему baarenbeta.exe работает как вирус') {
+                results.innerHTML = `<strong>Результат поиска:</strong><br>Потому что создатель компьютера хотел сделать игру про самого себя, но потом там появился вирус, и Баарен (создатель) покинул проект.`;
+            } 
+            else if (query === 'анти вирус') {
+                results.innerHTML = `<strong>ВНИМАНИЕ! ЗАПУСК ОЧИСТКИ...</strong><br>Закройте все всплывающие окна плохой рекламы, чтобы активировать антивирус!`;
+                startAntivirusMiniGame();
+            }
+        }
+
+        // Мини-игра с 50 окнами рекламы
+        function startAntivirusMiniGame() {
+            popupCount = 0;
+            let screen = document.getElementById('phone-screen');
+            
+            let interval = setInterval(() => {
+                if (popupCount >= totalPopupsNeeded) {
+                    clearInterval(interval);
+                    return;
+                }
+                
+                popupCount++;
+                let popup = document.createElement('div');
+                popup.className = 'popup-error';
+                popup.id = `popup-${popupCount}`;
+                
+                // Рандомная позиция на экране телефона
+                let posX = Math.random() * 160;
+                let posY = 50 + Math.random() * 500;
+                popup.style.left = posX + 'px';
+                popup.style.top = posY + 'px';
+                
+                popup.innerHTML = `
+                    <div>ТЫ ПЛОХОЙ РАЗРАБ</div>
+                    <button onclick="closePopup('${popup.id}')">ЗАКРЫТЬ</button>
+                `;
+                screen.appendChild(popup);
+            }, 150); // Каждое окно появляется быстро
+        }
+
+        function closePopup(id) {
+            let popup = document.getElementById(id);
+            if (popup) {
+                popup.remove();
+            }
+            // Проверяем, остались ли еще окна "ТЫ ПЛОХОЙ РАЗРАБ"
+            setTimeout(() => {
+                let remaining = document.querySelectorAll('.popup-error').length;
+                if (remaining === 0 && popupCount >= totalPopupsNeeded) {
+                    // Все 50 окон закрыты! Активируем появление ярлыка антивируса
+                    isAntivirusFound = true;
+                    localStorage.setItem('isAntivirusFound', 'true');
+                    document.getElementById('antivirus-app').style.display = 'flex';
+                    alert('Антивирус найден! Включите его на рабочем столе!');
+                }
+            }, 50);
+        }
+
+        function activateAntivirus() {
+            isAntivirusActive = true;
+            localStorage.setItem('isAntivirusActive', 'true');
+            document.querySelector('#antivirus-app span').innerText = "Антивирус [ON]";
+            document.querySelector('#antivirus-app span').style.color = "#00ff00";
+            alert("Антивирус успешно АКТИВИРОВАН! Система под защитой.");
+        }
+
+        // --- ЛОГИКА ЗАПУСКА BAARENBETA.EXE (ВИРУС) ---
+        function runBaarenBeta() {
+            let screen = document.getElementById('phone-screen');
+
+            // ЕСЛИ АНТИВИРУС ВКЛЮЧЕН — ПОБЕДА!
+            if (isAntivirusActive) {
+                document.getElementById('win-screen').style.display = 'flex';
+                // Сброс данных, чтобы можно было сыграть еще раз
+                localStorage.clear();
+                setTimeout(() => {
+                    // Имитация жесткого вылета из игры / game.html
+                    window.location.href = "about:blank"; 
+                }, 3000);
+                return;
+            }
+
+            // ЕСЛИ ЗАЩИТЫ НЕТ — ЖЕСТКИЙ ВИРУС И ВЫЛЕТ
+            screen.classList.add('glitch');
+            let intensity = 0;
+            
+            let virusInterval = setInterval(() => {
+                intensity += 0.1;
+                screen.style.backgroundColor = `rgba(255, 0, 0, ${intensity})`;
+                
+                if (intensity >= 1.2) {
+                    clearInterval(virusInterval);
+                    // Все становится нормальным на миг и выкидывает
+                    screen.classList.remove('glitch');
+                    screen.style.backgroundColor = 'transparent';
+                    alert("КРИТИЧЕСКАЯ ОШИБКА: Baarenbeta.exe уничтожил систему!");
+                    window.location.href = "about:blank"; // Вылет
+                }
+            }, 200);
+        }
+
+        // --- РАБОТА С ГАЛЕРЕЕЙ И YOUTUBE (LOCALSTORAGE) ---
+        function uploadToMedia(input, target) {
+            if (input.files && input.files[0]) {
+                let reader = new FileReader();
+                reader.onload = function (e) {
+                    let dataUrl = e.target.result;
+                    let fileType = input.files[0].type;
+
+                    if (target === 'youtube') {
+                        let ytData = JSON.parse(localStorage.getItem('ytData') || '[]');
+                        ytData.push({src: dataUrl, type: fileType});
+                        localStorage.setItem('ytData', JSON.stringify(ytData));
+                    } else if (target === 'gallery') {
+                        let galData = JSON.parse(localStorage.getItem('galData') || '[]');
+                        galData.push(dataUrl);
+                        localStorage.setItem('galData', JSON.stringify(galData));
+                    }
+                    loadMedia();
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function loadMedia() {
+            // Загрузка YouTube
+            let ytFeed = document.getElementById('yt-feed');
+            ytFeed.innerHTML = "";
+            let ytData = JSON.parse(localStorage.getItem('ytData') || '[]');
+            ytData.forEach(item => {
+                let div = document.createElement('div');
+                div.className = 'media-item';
+                if (item.type.includes('video')) {
+                    div.innerHTML = `<video src="${item.src}" controls></video><p>Загруженное видео</p>`;
+                } else {
+                    div.innerHTML = `<img src="${item.src}"><p>Загруженное фото</p>`;
+                }
+                ytFeed.appendChild(div);
+            });
+
+            // Загрузка Галереи
+            let galleryLayout = document.getElementById('gallery-layout');
+            galleryLayout.innerHTML = "";
+            let galData = JSON.parse(localStorage.getItem('galData') || '[]');
+            galData.forEach(src => {
+                let img = document.createElement('img');
+                img.className = 'gallery-item';
+                img.src = src;
+                galleryLayout.appendChild(img);
+            });
+        }
+    </script>
+</body>
+</html>
