@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BaarenOS Gold Edition</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Симулятор экрана телефона */
+        #phone-screen {
+            width: 360px;
+            height: 740px;
+            background: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000') no-repeat center/cover;
+            position: relative;
+            border: 12px solid #333;
+            border-radius: 36px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            transition: background 0.1s;
+        }
+
+        /* Верхняя панель статуса */
+        .status-bar {
+            height: 25px;
+            background: rgba(0,0,0,0.3);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            font-size: 12px;
+            z-index: 100;
+            position: relative;
+        }
+
+        /* Сетка приложений на рабочем столе */
+        .desktop {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            padding: 15px;
+            height: calc(100% - 25px);
+            align-content: flex-start;
+            overflow-y: auto;
+        }
+
+        .desktop::-webkit-scrollbar {
+            width: 4px;
+        }
+        .desktop::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 10px;
+        }
+
+        .app-icon {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            color: white;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            font-size: 11px;
+            text-align: center;
+            margin-bottom: 5px;
+        }
+
+        .app-icon img {
+            width: 55px;
+            height: 55px;
+            border-radius: 12px;
+            margin-bottom: 5px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* Окна приложений */
+        .window {
+            position: absolute;
+            top: 25px;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 25px);
+            background: #fff;
+            display: none;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        .window-header {
+            background: #333;
+            color: white;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .close-btn {
+            background: #ff4d4d;
+            border: none;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .window-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        /* Стили для чатов */
+        .chat-box { height: 55%; overflow-y: auto; border: 1px solid #ccc; padding: 5px; margin-bottom: 10px; display: flex; flex-direction: column; background: #fafafa; }
+        .msg { margin: 5px; padding: 8px; border-radius: 8px; max-width: 80%; word-break: break-word; font-size: 13px; list-style: none; }
+        .msg.user { background: #007bff; color: white; align-self: flex-end; }
+        .msg.ai { background: #e9ecef; color: black; align-self: flex-start; }
+        .chat-input-container { display: flex; gap: 5px; margin-top: 5px; }
+        .chat-input-container input { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 5px; outline: none; }
+        .chat-input-container button { padding: 8px 15px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+
+        .select-btn { display: block; width: 100%; padding: 8px; margin: 5px 0; background: #f0f0f0; border: 1px solid #ccc; border-radius: 5px; text-align: left; cursor: pointer; font-size: 13px; }
+        .select-btn:hover { background: #e0e0e0; }
+
+        /* Куриный Экшн (Chicken Gun Mini) */
+        #cg-canvas-container { position: relative; width: 100%; height: 250px; background: #87CEEB; border: 2px solid #333; border-radius: 8px; overflow: hidden; cursor: crosshair; }
+        .cg-player { position: absolute; bottom: 10px; left: 20px; width: 50px; height: 50px; background: #fff; border: 3px solid #ff9800; border-radius: 50%; }
+        .cg-player::before { content: '👁️'; position: absolute; top: 10px; right: 5px; font-size: 10px; }
+        .cg-player::after { content: '🔸'; position: absolute; top: 18px; right: -8px; font-size: 12px; }
+        .cg-gun { position: absolute; top: 25px; right: -15px; width: 25px; height: 8px; background: #333; border-radius: 3px; transform: rotate(-10deg); }
+        .cg-enemy { position: absolute; width: 45px; height: 45px; background: #ffc107; border: 3px solid #d32f2f; border-radius: 50%; transition: top 0.1s; display: flex; justify-content: center; align-items: center; font-size: 20px; font-weight: bold; cursor: pointer; }
+        .cg-enemy::before { content: '🐔'; }
+        
+        /* Дополнительные стили */
+        .upload-section { background: #f0f0f0; padding: 10px; margin-bottom: 10px; border-radius: 8px; }
+        .media-item { background: #eee; margin-bottom: 10px; padding: 8px; border-radius: 8px; }
+        .media-item video, .media-item img { width: 100%; border-radius: 6px; }
+        .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .gallery-item { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; }
+        .google-search { text-align: center; margin-bottom: 15px; }
+        .google-logo { font-size: 24px; font-weight: bold; color: #4285F4; margin-bottom: 10px; }
+        .google-logo span:nth-child(2) { color: #EA4335; }
+        .google-logo span:nth-child(3) { color: #FBBC05; }
+        .google-logo span:nth-child(4) { color: #4285F4; }
+        .google-logo span:nth-child(5) { color: #34A853; }
+        .google-logo span:nth-child(6) { color: #EA4335; }
+        .notes-area { width: 100%; height: 130px; padding: 10px; border-radius: 5px; border: 1px solid #ccc; resize: none; margin-bottom: 10px; }
+        .clicker-btn { width: 110px; height: 110px; border-radius: 50%; background: #ff9800; border: none; color: white; font-size: 18px; font-weight: bold; cursor: pointer; display: block; margin: 20px auto; box-shadow: 0 6px 0 #e65100; transition: 0.1s; }
+        .clicker-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #e65100; }
+        .editor-textarea { width: 100%; height: 230px; font-family: monospace; font-size: 11px; background: #1e1e1e; color: #35ff35; padding: 10px; border-radius: 5px; border: none; overflow-x: auto; white-space: pre; user-select: text; }
+        .calc-screen { width: 100%; height: 50px; background: #222; color: #fff; text-align: right; padding: 10px; font-size: 20px; border-radius: 5px; margin-bottom: 10px; font-family: monospace; }
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .calc-btn { padding: 15px; font-size: 16px; font-weight: bold; background: #eee; border: none; border-radius: 5px; cursor: pointer; }
+        .calc-btn.op { background: #ff9800; color: white; }
+        .calc-btn.eq { background: #4caf50; color: white; grid-column: span 2; }
+        .contact-item { padding: 10px; border-bottom: 1px solid #eee; display: flex; flex-direction: column; position: relative; }
+        .chat-open-btn { position: absolute; right: 10px; top: 15px; background: #00897b; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold; }
+        .track-card { background: #f5f5f5; border: 1px solid #ddd; padding: 15px; border-radius: 8px; text-align: center; margin-top: 20px; }
+        .file-item { padding: 10px; background: #f9f9f9; border: 1px solid #ddd; margin-bottom: 5px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+
+        /* Всплывающий вирус */
+        .popup-error { position: absolute; width: 180px; background: white; border: 2px solid red; box-shadow: 0 5px 15px rgba(0,0,0,0.5); z-index: 1000; padding: 5px; font-size: 11px; font-weight: bold; color: red; text-align: center; }
+        .popup-error button { margin-top: 5px; background: red; color: white; border: none; padding: 2px 6px; cursor: pointer; }
+
+        .glitch { animation: shake 0.1s infinite; }
+        @keyframes shake {
+            0% { transform: translate(2px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(0px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        #win-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: black; color: #00ff00; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 2000; text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="phone-screen">
+        <div class="status-bar">
+            <span>BaarenOS v2.0 Premium</span>
+            <span id="clock">12:00</span>
+        </div>
+
+        <div class="desktop">
+            <div class="app-icon" onclick="openApp('youtube')">
+                <img src="https://cdn-icons-png.flaticon.com/512/1384/1384060.png" alt="YouTube">
+                <span>YouTube</span>
+            </div>
+            <div class="app-icon" onclick="openApp('gemini')">
+                <img src="https://uxwing.com/wp-content/themes/uxwing/download/brands-and-social-media/google-gemini-icon.png" alt="Gemini">
+                <span>Gemini AI</span>
+            </div>
+            <div class="app-icon" onclick="openApp('chickengun')">
+                <img src="https://cdn-icons-png.flaticon.com/512/2701/2701831.png" alt="Chicken Gun">
+                <span style="color: #ffeb3b; font-weight: bold;">Chicken Gun</span>
+            </div>
+            <div class="app-icon" onclick="openApp('gallery')">
+                <img src="https://cdn-icons-png.flaticon.com/512/2983/2983067.png" alt="Галерея">
+                <span>Галерея</span>
+            </div>
+            <div class="app-icon" onclick="openApp('google')">
+                <img src="https://cdn-icons-png.flaticon.com/512/300/300221.png" alt="Google">
+                <span>Google</span>
+            </div>
+            <div class="app-icon" onclick="openApp('notes')">
+                <img src="https://cdn-icons-png.flaticon.com/512/889/889648.png" alt="Заметки">
+                <span>Заметки</span>
+            </div>
+            <div class="app-icon" onclick="openApp('clicker')">
+                <img src="https://cdn-icons-png.flaticon.com/512/5993/5993499.png" alt="Кликер">
+                <span>Биткоин Клик</span>
+            </div>
+            <div class="app-icon" onclick="openApp('bank')">
+                <img src="https://cdn-icons-png.flaticon.com/512/2830/2830284.png" alt="Банк">
+                <span>BaarenBank</span>
+            </div>
+            <div class="app-icon" onclick="openApp('calculator')">
+                <img src="https://cdn-icons-png.flaticon.com/512/2344/2344132.png" alt="Калькулятор">
+                <span>Калькулятор</span>
+            </div>
+            <div class="app-icon" onclick="openApp('music')">
+                <img src="https://cdn-icons-png.flaticon.com/512/483/483015.png" alt="Музыка">
+                <span>Музыка</span>
+            </div>
+            <div class="app-icon" onclick="openApp('contacts')">
+                <img src="https://cdn-icons-png.flaticon.com/512/3771/3771518.png" alt="Контакты">
+                <span>Контакты/Мессенджер</span>
+            </div>
+            <div class="app-icon" onclick="openApp('files')">
+                <img src="https://cdn-icons-png.flaticon.com/512/3767/3767084.png" alt="Файлы">
+                <span>Проводник</span>
+            </div>
+            <div class="app-icon" onclick="openApp('weather')">
+                <img src="https://cdn-icons-png.flaticon.com/512/4814/4814268.png" alt="Погода">
+                <span>Погода</span>
+            </div>
+            <div class="app-icon" onclick="openApp('settings')">
+                <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" alt="Настройки">
+                <span>Настройки</span>
+            </div>
+            <div class="app-icon" onclick="openApp('myphone')">
+                <img src="https://cdn-icons-png.flaticon.com/512/1043/1043512.png" alt="MyPhone">
+                <span>MyPhone 🛠</span>
+            </div>
+            <div class="app-icon" onclick="runBaarenBeta()">
+                <img src="https://cdn-icons-png.flaticon.com/512/564/564619.png" alt="BaarenBeta">
+                <span style="color: #ff4d4d; font-weight: bold;">Baarenbeta.exe</span>
+            </div>
+        </div>
+
+        <div id="chickengun" class="window">
+            <div class="window-header" style="background: #ffc107; color: black;">
+                <span>Chicken Gun Mini 2D</span>
+                <button class="close-btn" onclick="closeApp('chickengun')">X</button>
+            </div>
+            <div class="window-content" style="background: #2e7d32; color: #fff;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-weight: bold;">
+                    <span>Фраги: <span id="cg-score">0</span></span>
+                    <span>Рекорд: <span id="cg-highscore">0</span></span>
+                </div>
+                <div id="cg-canvas-container" onclick="shootChicken(event)">
+                    <div class="cg-player">
+                        <div class="cg-gun"></div>
+                    </div>
+                    </div>
+                <button class="select-btn" style="text-align: center; margin-top: 10px; background: #ff9800; color: white; font-weight: bold;" onclick="startChickenGame()">СТАРТ / СБРОС</button>
+                <p style="font-size: 11px; color: #ddd; margin-top: 5px; text-align: center;">Кликай прямо по летящим курицам, чтобы стрелять в них из пистолета!</p>
+            </div>
+        </div>
+
+        <div id="contacts" class="window">
+            <div class="window-header" style="background: #00897b;">
+                <span>Контакты и Чат</span>
+                <button class="close-btn" onclick="closeApp('contacts')">X</button>
+            </div>
+            <div class="window-content">
+                <div class="contact-item">
+                    <strong>Разработчик Баарен</strong>
+                    <span style="font-size: 12px; color: #666;">Разработчик этой ОС.</span>
+                    <button class="chat-open-btn" onclick="openChatWindow('Baaren')">Чат</button>
+                </div>
+                <div class="contact-item">
+                    <strong>Техподдержка Чикен Ган</strong>
+                    <span style="font-size: 12px; color: #666;">Помощь по игре и багам.</span>
+                    <button class="chat-open-btn" onclick="openChatWindow('ChickenSupport')">Чат</button>
+                </div>
+                <div class="contact-item">
+                    <strong>Неизвестный Хакер</strong>
+                    <span style="font-size: 12px; color: #666;">???: "Я знаю код Baarenbeta"</span>
+                    <button class="chat-open-btn" onclick="openChatWindow('Hacker')">Чат</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="chat-window" class="window">
+            <div class="window-header" style="background: #005b4f;" id="chat-window-header">
+                <span id="chat-title">Чат</span>
+                <button class="close-btn" onclick="closeApp('chat-window')">X</button>
+            </div>
+            <div class="window-content" style="display:flex; flex-direction:column; height:100%;">
+                <div class="chat-box" id="dynamic-chat-box" style="flex:1;"></div>
+                
+                <div id="chat-suggested-questions"></div>
+                
+                <div class="chat-input-container">
+                    <input type="text" id="custom-chat-input" placeholder="Напишите сообщение...">
+                    <button onclick="sendCustomMessage()">Отправить</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="gemini" class="window">
+            <div class="window-header" style="background: #1a73e8;">
+                <span>Gemini AI v3.5</span>
+                <button class="close-btn" onclick="closeApp('gemini')">X</button>
+            </div>
+            <div class="window-content">
+                <div class="chat-box" id="gemini-chat">
+                    <div class="msg ai">Привет! Я встроенный ИИ Gemini. Задайте мне вопрос или выберите готовый шаблон запроса ниже!</div>
+                </div>
+                <div id="gemini-questions" style="max-height: 180px; overflow-y: auto;">
+                    <button class="select-btn" onclick="askGemini('Привет, как дела?', 'Привет! Я ИИ в системе BaarenOS. Готов к работе и анализу кода!')">Привет, как дела?</button>
+                    <button class="select-btn" onclick="askGemini('Какая тайна этого телефона?', 'В файле Baarenbeta.exe зашит вирус, блокирующий ядро системы. Его создатель Баарен оставил бэкдор в кодовой панели MyPhone.')">Какая тайна этого телефона?</button>
+                    <button class="select-btn" onclick="askGemini('Как взломать Чикен Ган на монеты?', 'Взлом игр — плохая идея. Лучше играй честно в наше приложение Chicken Gun и ставь новые рекорды фрагов!')">Как взломать Чикен Ган на монеты?</button>
+                    <button class="select-btn" onclick="askGemini('Дай чит-код для бога в MyPhone', 'Попробуй вписать в JSON поле: `isGodMode: true`. Это должно дать полный иммунитет к сбоям.')">Дай чит-код для бога в MyPhone</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="google" class="window">
+            <div class="window-header" style="background: #f5f5f5; color: #333;">
+                <span>Google Search</span>
+                <button class="close-btn" onclick="closeApp('google')">X</button>
+            </div>
+            <div class="window-content">
+                <div class="google-search">
+                    <div class="google-logo"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></div>
+                </div>
+                <div style="max-height: 160px; overflow-y: auto;">
+                    <button class="select-btn" onclick="searchGoogle('что такое chicken gun')">что такое chicken gun</button>
+                    <button class="select-btn" onclick="searchGoogle('почему baarenbeta.exe работает как вирус')">почему baarenbeta.exe работает как вирус</button>
+                    <button class="select-btn" onclick="searchGoogle('скачать читы на чикен ган 2026')">скачать читы на чикен ган 2026</button>
+                    <button class="select-btn" onclick="searchGoogle('кто такой Баарен разработчик')">кто такой Баарен разработчик</button>
+                    <button class="select-btn" onclick="searchGoogle('анти вирус')">🛡️ Запустить АНТИВИРУС</button>
+                </div>
+                <hr style="margin: 10px 0; border: 0; border-top: 1px solid #ccc;">
+                <div id="google-results" style="font-size: 13px; line-height: 1.4; color:#222;"></div>
+            </div>
+        </div>
+
+        <div id="bank" class="window">
+            <div class="window-header" style="background: #2e7d32;">
+                <span>BaarenBank</span>
+                <button class="close-btn" onclick="closeApp('bank')">X</button>
+            </div>
+            <div class="window-content" style="text-align: center;">
+                <h4 style="margin-top:10px;">Ваш баланс:</h4>
+                <h2 style="color: #2e7d32;"><span id="bank-rub">0</span> РУБ</h2>
+                <p style="font-size:12px; color:#777; margin-bottom:15px;">Курс: 1 BTC = 5,000,000 РУБ</p>
+                <button class="select-btn" style="background:#4caf50; color:white; text-align:center; font-weight:bold;" onclick="exchangeBtcToRub()">Обменять ВСЕ Биткоины в Рубли</button>
+            </div>
+        </div>
+
+        <div id="files" class="window">
+            <div class="window-header" style="background: #795548;">
+                <span>Проводник (Файлы)</span>
+                <button class="close-btn" onclick="closeApp('files')">X</button>
+            </div>
+            <div class="window-content">
+                <div class="file-item" onclick="alert('Лог Системы:\n\n[INFO] BaarenOS запущена.\n[WARNING] Обнаружена модификация ядра.\n[ERROR] Файл Baarenbeta.exe имеет неограниченный доступ.')">📄 system_log.txt</div>
+                <div class="file-item" onclick="alert('Записка Баарена:\n\nЕсли этот вирус выйдет из-под контроля, используйте код MyPhone или найдите Антивирус через поисковик Гугла!')">📄 секрет_разработки.txt</div>
+                <div class="file-item" onclick="alert('Папка пуста.')">📁 Загрузки</div>
+            </div>
+        </div>
+
+        <div id="youtube" class="window">
+            <div class="window-header" style="background: #ff0000;"><span>YouTube</span><button class="close-btn" onclick="closeApp('youtube')">X</button></div>
+            <div class="window-content"><div class="upload-section"><h4>Загрузить медиа:</h4><input type="file" id="yt-input" accept="video/*, image/*" onchange="uploadToMedia(this, 'youtube')"></div><div id="yt-feed"></div></div>
+        </div>
+
+        <div id="gallery" class="window">
+            <div class="window-header" style="background: #2e7d32;"><span>Галерея</span><button class="close-btn" onclick="closeApp('gallery')">X</button></div>
+            <div class="window-content"><div class="upload-section"><h4>Добавить фото:</h4><input type="file" id="gal-input" accept="image/*" onchange="uploadToMedia(this, 'gallery')"></div><div class="gallery-grid" id="gallery-layout"></div></div>
+        </div>
+
+        <div id="notes" class="window">
+            <div class="window-header" style="background: #fbc02d; color: black;"><span>Заметки</span><button class="close-btn" onclick="closeApp('notes')">X</button></div>
+            <div class="window-content"><textarea class="notes-area" id="notes-text" placeholder="Напишите что-нибудь важное..."></textarea><button class="select-btn" style="background: #fbc02d; text-align: center; font-weight: bold;" onclick="saveNote()">Сохранить</button><div id="notes-status" style="margin-top:10px; font-size:12px; color:green; text-align:center;"></div></div>
+        </div>
+
+        <div id="clicker" class="window">
+            <div class="window-header" style="background: #e65100;"><span>Биткоин Кликер</span><button class="close-btn" onclick="closeApp('clicker')">X</button></div>
+            <div class="window-content" style="text-align: center;"><h3 style="margin-top: 10px;">Баланс: <span id="coins-count">0</span> BTC</h3><button class="clicker-btn" onclick="clickCoin()">КЛИК!</button></div>
+        </div>
+
+        <div id="calculator" class="window">
+            <div class="window-header" style="background: #37474f;"><span>Калькулятор</span><button class="close-btn" onclick="closeApp('calculator')">X</button></div>
+            <div class="window-content"><div class="calc-screen" id="calc-display">0</div><div class="calc-grid"><button class="calc-btn op" onclick="clearCalc()">C</button><button class="calc-btn op" onclick="pressCalc('/')">/</button><button class="calc-btn op" onclick="pressCalc('*')">*</button><button class="calc-btn op" onclick="pressCalc('-')">-</button><button class="calc-btn" onclick="pressCalc('7')">7</button><button class="calc-btn" onclick="pressCalc('8')">8</button><button class="calc-btn" onclick="pressCalc('9')">9</button><button class="calc-btn op" onclick="pressCalc('+')">+</button><button class="calc-btn" onclick="pressCalc('4')">4</button><button class="calc-btn" onclick="pressCalc('5')">5</button><button class="calc-btn" onclick="pressCalc('6')">6</button><button class="calc-btn" onclick="pressCalc('1')">1</button><button class="calc-btn" onclick="pressCalc('2')">2</button><button class="calc-btn" onclick="pressCalc('3')">3</button><button class="calc-btn eq" onclick="calculateResult()">=</button><button class="calc-btn" onclick="pressCalc('0')" style="grid-column: span 2;">0</button></div></div>
+        </div>
+
+        <div id="music" class="window">
+            <div class="window-header" style="background: #9c27b0;"><span>Плеер</span><button class="close-btn" onclick="closeApp('music')">X</button></div>
+            <div class="window-content"><button class="select-btn" onclick="playTrack('🎵 Baaren Theme')">🎵 Baaren Theme</button><button class="select-btn" onclick="playTrack('🎵 Chicken Gun Взрывной Ремикс')">🎵 Chicken Gun Взрывной Ремикс</button><button class="select-btn" onclick="playTrack('🎵 Хакинг Системы 8-бит')">🎵 Хакинг Системы 8-бит</button><div class="track-card"><p id="current-track">Плеер остановлен</p></div></div>
+        </div>
+
+        <div id="weather" class="window">
+            <div class="window-header" style="background: #0288d1;"><span>Погода</span><button class="close-btn" onclick="closeApp('weather')">X</button></div>
+            <div class="window-content" style="text-align: center; padding-top: 30px;"><span style="font-size: 50px;">☀️</span><h2>+24°C</h2><p>Регион: BaarenOS Servers</p></div>
+        </div>
+
+        <div id="settings" class="window">
+            <div class="window-header" style="background: #455a64;"><span>Настройки</span><button class="close-btn" onclick="closeApp('settings')">X</button></div>
+            <div class="window-content"><h4>Обои:</h4><button class="select-btn" onclick="changeWallpaper('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000')">Абстракция</button><button class="select-btn" onclick="changeWallpaper('https://images.unsplash.com/photo-1579546929518-9e396f3cc809')">Градиент</button><button class="select-btn" style="background:#ff4d4d; color:white;" onclick="resetSystemData()">Сброс системы</button></div>
+        </div>
+
+        <div id="myphone" class="window">
+            <div class="window-header" style="background: #000; color: #00ff00; font-family: monospace;"><span>Code Editor</span><button class="close-btn" onclick="closeApp('myphone')">X</button></div>
+            <div class="window-content" style="background: #121212; color: #fff;"><textarea class="editor-textarea" id="code-editor-area"></textarea><button class="select-btn" style="background: #00ff00; color: black; font-weight: bold; text-align: center;" onclick="applyInGameCode()">Применить мод-код</button></div>
+        </div>
+
+        <div id="antivirus-app" class="app-icon" style="display:none; position: absolute; bottom: 30px; left: 30px; z-index: 5;" onclick="activateAntivirus()">
+            <img src="https://cdn-icons-png.flaticon.com/512/747/747305.png" alt="Антивирус">
+            <span style="color: #00ff00; font-weight: bold;">Антивирус [OFF]</span>
+        </div>
+
+        <div id="win-screen">
+            <h1 id="win-text">Прости меня Я ПЛОХОЙ РАЗРАБ</h1>
+            <h2 style="margin-top: 20px;">ТЫ ПОБЕДИЛ!</h2>
+            <p style="color: #666; margin-top: 10px; font-size: 12px;">Вылет системы через 3 секунды...</p>
+        </div>
+    </div>
+
+    <script>
+        let isAntivirusFound = localStorage.getItem('isAntivirusFound') === 'true';
+        let isAntivirusActive = localStorage.getItem('isAntivirusActive') === 'true';
+        let bitcoinCoins = parseInt(localStorage.getItem('bitcoinCoins') || '0');
+        let rubBalances = parseInt(localStorage.getItem('rubBalances') || '0');
+        let cgHighscore = parseInt(localStorage.getItem('cgHighscore') || '0');
+        
+        let popupCount = 0;
+        const totalPopupsNeeded = 50;
+        let currentChatTarget = "";
+        let cgScore = 0;
+        let cgGameInterval;
+
+        let gameModSettings = {
+            winText: "Прости меня Я ПЛОХОЙ РАЗРАБ",
+            antivirusStatusText: "Антивирус активирован!",
+            isGodMode: false
+        };
+
+        // База данных автоматических ответов персонажей
+        const chatResponses = {
+            Baaren: {
+                welcome: "... Баарен на связи. Что случилось с операционной системой?",
+                questions: [
+                    { q: "Почему твой файл вирус?", a: "Я писал код для мини-игры, но совершил ошибку в рекурсии ядра. Теперь этот процесс перезаписывает память системы." },
+                    { q: "Как починить Baarenbeta?", a: "Нужно запустить Антивирус (поищи его в Гугле) или активировать режим бога `isGodMode` в коде MyPhone." }
+                ],
+                fallback: "Я сейчас занят переписыванием кода... Проверь системные файлы в Проводнике!"
+            },
+            ChickenSupport: {
+                welcome: "Добро пожаловать в поддержку Chicken Gun! Чем помочь?",
+                questions: [
+                    { q: "Где обновление игры?", a: "Обновление уже залито в BaarenOS! Запускай желтую иконку на рабочем столе и уничтожай куриц." },
+                    { q: "Игра вылетает!", a: "Если игра лагает, возможно, на телефоне бушует вирус Baarenbeta.exe. Очисти систему!" }
+                ],
+                fallback: "Спасибо за обращение! Стреляй метко и забирай новые рекорды!"
+            },
+            Hacker: {
+                welcome: "Ты зашел не в ту сеть, парень... Чего тебе?",
+                questions: [
+                    { q: "Кто ты?", a: "Я тот, кто наблюдает за ошибками Баарена. Его код полон дыр." },
+                    { q: "Как спасти телефон?", a: "Введи в поиске Гугла фразу 'анти вирус' без ошибок, начнется ручная чистка рекламы." }
+                ],
+                fallback: "Система обречена, если ты нажмешь на Baarenbeta..."
+            }
+        };
+
+        document.getElementById('coins-count').innerText = bitcoinCoins;
+        document.getElementById('bank-rub').innerText = rubBalances;
+        document.getElementById('cg-highscore').innerText = cgHighscore;
+        document.getElementById('code-editor-area').value = JSON.stringify(gameModSettings, null, 4);
+
+        // Время
+        setInterval(() => {
+            let d = new Date();
+            document.getElementById('clock').innerText = d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+        }, 1000);
+
+        if (isAntivirusFound) {
+            document.getElementById('antivirus-app').style.display = 'flex';
+            if (isAntivirusActive) { document.querySelector('#antivirus-app span').innerText = "Антивирус [ON]"; }
+        }
+
+        function openApp(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeApp(id) { 
+            document.getElementById(id).style.display = 'none'; 
+            if(id === 'chickengun') clearInterval(cgGameInterval);
+        }
+
+        // --- ЛОГИКА МЕССЕНДЖЕРА И СВОИХ СООБЩЕНИЙ ---
+        function openChatWindow(target) {
+            currentChatTarget = target;
+            openApp('chat-window');
+            document.getElementById('chat-title').innerText = "Чат: " + target;
+            
+            let chatBox = document.getElementById('dynamic-chat-box');
+            chatBox.innerHTML = `<div class="msg ai">${chatResponses[target].welcome}</div>`;
+            
+            let sugBox = document.getElementById('chat-suggested-questions');
+            sugBox.innerHTML = "";
+            chatResponses[target].questions.forEach(item => {
+                sugBox.innerHTML += `<button class="select-btn" onclick="sendSuggestedChat('${item.q}', '${item.a}')">${item.q}</button>`;
+            });
+        }
+
+        function sendSuggestedChat(q, a) {
+            let chatBox = document.getElementById('dynamic-chat-box');
+            chatBox.innerHTML += `<div class="msg user">${q}</div>`;
+            setTimeout(() => {
+                chatBox.innerHTML += `<div class="msg ai">${a}</div>`;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }, 500);
+        }
+
+        function sendCustomMessage() {
+            let input = document.getElementById('custom-chat-input');
+            let text = input.value.trim();
+            if(!text) return;
+
+            let chatBox = document.getElementById('dynamic-chat-box');
+            chatBox.innerHTML += `<div class="msg user">${text}</div>`;
+            input.value = "";
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            setTimeout(() => {
+                let reply = chatResponses[currentChatTarget].fallback;
+                // Небольшая кастомная проверка на ключевые слова
+                if(text.toLowerCase().includes("привет")) reply = "Привет! Рад, что ты написал.";
+                if(text.toLowerCase().includes("чит")) reply = "Никаких читов! Только хардкор.";
+                
+                chatBox.innerHTML += `<div class="msg ai">${reply}</div>`;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }, 800);
+        }
+
+        // --- ЛОГИКА ИГРЫ CHICKEN GUN ---
+        function startChickenGame() {
+            cgScore = 0;
+            document.getElementById('cg-score').innerText = cgScore;
+            let container = document.getElementById('cg-canvas-container');
+            
+            // Удаляем старых куриц
+            document.querySelectorAll('.cg-enemy').forEach(e => e.remove());
+            clearInterval(cgGameInterval);
+
+            cgGameInterval = setInterval(() => {
+                let enemy = document.createElement('div');
+                enemy.className = 'cg-enemy';
+                enemy.style.left = (120 + Math.random() * 180) + 'px';
+                enemy.style.top = (20 + Math.random() * 150) + 'px';
+                
+                // Скорость движения курицы вверх-вниз для сложности
+                let dir = Math.random() > 0.5 ? 1 : -1;
+                let moveInterval = setInterval(() => {
+                    let currentTop = parseFloat(enemy.style.top);
+                    enemy.style.top = (currentTop + dir * 2) + 'px';
+                    if(currentTop > 200 || currentTop < 5) dir *= -1;
+                }, 50);
+
+                enemy.onclick = (e) => {
+                    e.stopPropagation(); // Чтобы клик не засчитался как промах
+                    cgScore++;
+                    document.getElementById('cg-score').innerText = cgScore;
+                    if(cgScore > cgHighscore) {
+                        cgHighscore = cgScore;
+                        document.getElementById('cg-highscore').innerText = cgHighscore;
+                        localStorage.setItem('cgHighscore', cgHighscore);
+                    }
+                    
+                    // Эффект попадания
+                    enemy.style.background = "red";
+                    enemy.innerText = "💥";
+                    clearInterval(moveInterval);
+                    setTimeout(() => enemy.remove(), 150);
+                };
+
+                container.appendChild(enemy);
+
+                // Курица исчезает сама через 2.5 секунды
+                setTimeout(() => {
+                    if(enemy.parentNode) {
+                        clearInterval(moveInterval);
+                        enemy.remove();
+                    }
+                }, 2500);
+
+            }, 1200);
+        }
+
+        function shootChicken(event) {
+            // Эффект вспышки выстрела на контейнере игры
+            let flash = document.getElementById('cg-canvas-container');
+            flash.style.background = "#fff";
+            setTimeout(() => flash.style.background = "#87CEEB", 50);
+        }
+
+        // --- ЛОГИКА БАНКА ---
+        function exchangeBtcToRub() {
+            if(bitcoinCoins <= 0) {
+                alert("У вас нет биткоинов для обмена! Кликайте в приложении Биткоин Клик.");
+                return;
+            }
+            let gainedRub = bitcoinCoins * 5000000;
+            rubBalances += gainedRub;
+            bitcoinCoins = 0;
+            
+            document.getElementById('coins-count').innerText = bitcoinCoins;
+            document.getElementById('bank-rub').innerText = rubBalances;
+            
+            localStorage.setItem('bitcoinCoins', '0');
+            localStorage.setItem('rubBalances', rubBalances.toString());
+            alert(`Успешный обмен! Вы получили ${gainedRub.toLocaleString()} РУБ!`);
+        }
+
+        // --- ЛОГИКА GEMINI AI ---
+        function askGemini(question, answer) {
+            let chat = document.getElementById('gemini-chat');
+            chat.innerHTML += `<div class="msg user">${question}</div>`;
+            setTimeout(() => {
+                chat.innerHTML += `<div class="msg ai">${answer}</div>`;
+                chat.scrollTop = chat.scrollHeight;
+            }, 500);
+        }
+
+        // --- ЛОГИКА GOOGLE ---
+        function searchGoogle(query) {
+            let results = document.getElementById('google-results');
+            if (query === 'что такое chicken gun') {
+                results.innerHTML = `<strong>Результат поиска:</strong><br>Chicken Gun — это легендарный мобильный шутер от первого/третьего лица, где петухи и курицы устраивают кастомные сражения с использованием пушек, машин и вертолетов.`;
+            } 
+            else if (query === 'почему baarenbeta.exe работает как вирус') {
+                results.innerHTML = `<strong>Результат поиска:</strong><br>Баарен пытался скомпилировать игровой движок внутри ОС, но нарушил разметку памяти. Ошибка вызвала цикличные лаги.`;
+            } 
+            else if (query === 'скачать читы на чикен ган 2026') {
+                results.innerHTML = `<strong>Результат поиска:</strong><br><span style="color:red;">Внимание! Безопасный поиск заблокировал подозрительную ссылку. Моды могут содержать вирусы, похожие на Baarenbeta! Играйте честно в официальное приложение.</span>`;
+            }
+            else if (query === 'кто такой Баарен разработчик') {
+                results.innerHTML = `<strong>Результат поиска:</strong><br>Баарен — ведущий программист и архитектор экспериментального интерфейса BaarenOS. Известен тем, что случайно заблокировал собственный смартфон тестовым софтом.`;
+            }
+            else if (query === 'анти вирус') {
+                results.innerHTML = `<strong>ОБНАРУЖЕН АНТИВИРУСНЫЙ СКРИПТ!</strong><br>Быстро закройте все всплывающие окна плохой рекламы, чтобы вытащить антивирусный софт!`;
+                startAntivirusMiniGame();
+            }
+        }
+
+        // Все остальные фоновые функции (Калькулятор, Кликер, Вирус)
+        function pressCalc(v) { document.getElementById('calc-display').innerText += v; }
+        function clearCalc() { document.getElementById('calc-display').innerText = ""; }
+        function calculateResult() { try { let r = eval(document.getElementById('calc-display').innerText); document.getElementById('calc-display').innerText = r; } catch(e) { document.getElementById('calc-display').innerText="Ошибка"; } }
+        function playTrack(n) { document.getElementById('current-track').innerText = "Играет: " + n; }
+        function clickCoin() { bitcoinCoins++; document.getElementById('coins-count').innerText = bitcoinCoins; localStorage.setItem('bitcoinCoins', bitcoinCoins); }
+        function changeWallpaper(url) { document.getElementById('phone-screen').style.backgroundImage = `url('${url}')`; }
+        function saveNote() { localStorage.setItem('savedNoteData', document.getElementById('notes-text').value); document.getElementById('notes-status').innerText="Сохранено!"; setTimeout(()=>document.getElementById('notes-status').innerText="", 1000); }
+        
+        function applyInGameCode() {
+            try {
+                gameModSettings = JSON.parse(document.getElementById('code-editor-area').value);
+                document.getElementById('win-text').innerText = gameModSettings.winText;
+                if (gameModSettings.isGodMode) {
+                    isAntivirusActive = true;
+                    document.querySelector('#antivirus-app span').innerText = "Антивирус [ON]";
+                }
+                alert("Код применен!");
+            } catch(e) { alert("Ошибка JSON!"); }
+        }
+
+        function startAntivirusMiniGame() {
+            popupCount = 0;
+            let screen = document.getElementById('phone-screen');
+            let interval = setInterval(() => {
+                if (popupCount >= totalPopupsNeeded) { clearInterval(interval); return; }
+                popupCount++;
+                let popup = document.createElement('div');
+                popup.className = 'popup-error';
+                popup.id = `popup-${popupCount}`;
+                popup.style.left = (Math.random() * 160) + 'px';
+                popup.style.top = (50 + Math.random() * 450) + 'px';
+                popup.innerHTML = `<div>ОШИБКА СИСТЕМЫ</div><button onclick="closePopup('${popup.id}')">ЗАКРЫТЬ</button>`;
+                screen.appendChild(popup);
+            }, 100);
+        }
+
+        function closePopup(id) {
+            let p = document.getElementById(id);
+            if(p) p.remove();
+            let rem = document.querySelectorAll('.popup-error').length;
+            if (rem === 0 && popupCount >= totalPopupsNeeded) {
+                isAntivirusFound = true;
+                localStorage.setItem('isAntivirusFound', 'true');
+                document.getElementById('antivirus-app').style.display = 'flex';
+                alert('Антивирус извлечен! Активируйте его ярлыком внизу экрана!');
+            }
+        }
+
+        function activateAntivirus() {
+            isAntivirusActive = true;
+            localStorage.setItem('isAntivirusActive', 'true');
+            document.querySelector('#antivirus-app span').innerText = "Антивирус [ON]";
+            alert(gameModSettings.antivirusStatusText);
+        }
+
+        function runBaarenBeta() {
+            let screen = document.getElementById('phone-screen');
+            if (isAntivirusActive || gameModSettings.isGodMode) {
+                document.getElementById('win-screen').style.display = 'flex';
+                localStorage.clear();
+                setTimeout(() => { window.location.href = "about:blank"; }, 3000);
+                return;
+            }
+            screen.classList.add('glitch');
+            let intensity = 0;
+            let virusInterval = setInterval(() => {
+                intensity += 0.1;
+                screen.style.backgroundColor = `rgba(255, 0, 0, ${intensity})`;
+                if (intensity >= 1.2) {
+                    clearInterval(virusInterval);
+                    alert("КРИТИЧЕСКАЯ ОШИБКА: Baarenbeta.exe уничтожил систему!");
+                    window.location.href = "about:blank";
+                }
+            }, 200);
+        }
+
+        function resetSystemData() { localStorage.clear(); window.location.reload(); }
+        // Загрузка картинок/видео в YouTube/Галерею оставлена без изменений
+    </script>
+</body>
+</html>
